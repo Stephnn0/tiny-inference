@@ -32,3 +32,16 @@ def generate(model, tokenizer, prompt: str, max_new_tokens: int = config.max_new
 
     new_tokens = output_ids[0][inputs["input_ids"].shape[1]:]
     return tokenizer.decode(new_tokens, skip_special_tokens=True)
+
+
+@torch.inference_mode()
+def generate_manual(model, tokenizer, prompt: str, max_new_tokens: int = config.max_new_tokens) -> str:
+    """Our own token-by-token generation loop (no KV cache yet)."""
+    # 1. format the prompt with the chat template and tokenize it
+    # 2. loop max_new_tokens times:
+    #      a. run the model on all tokens so far
+    #      b. take the logits for the last position
+    #      c. pick the highest-scoring token (greedy)
+    #      d. append it; stop if it's the end-of-text token
+    # 3. decode only the new tokens and return the text
+    raise NotImplementedError

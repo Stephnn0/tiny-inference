@@ -19,7 +19,7 @@ class InferenceEngine:
 
         # PREFILL: run the whole prompt once, fill the cache
         out = self.model(input_ids, use_cache=True)
-        cache = out.past_key_values
+        cache = getattr(out, "cache", None) or out.past_key_values
         next_token = out.logits[:, -1].argmax(dim=-1, keepdim=True)   # shape (1, 1)
 
         output_ids = input_ids
@@ -30,8 +30,8 @@ class InferenceEngine:
                 break
 
             # DECODE: only the newest token goes in; the cache supplies the past
-            out = self.model(next_token, past_key_values=cache, use_cache=True)
-            cache = out.past_key_values
+            out = self.model(next_token, cache=cache, use_cache=True)
+            cache = getattr(out, "cache", None) or out.past_key_values
             next_token = out.logits[:, -1].argmax(dim=-1, keepdim=True)
 
         return output_ids

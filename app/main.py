@@ -5,7 +5,8 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.config import config
-from app.model import generate, load_model
+from app.engine import InferenceEngine
+from app.model import load_model
 
 state = {}
 
@@ -13,8 +14,9 @@ state = {}
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print(f"Loading {config.model_name} on {config.device}...")
-    state["model"], state["tokenizer"] = load_model()
-    print("Model ready.")
+    model, tokenizer = load_model()
+    state["engine"] = InferenceEngine(model, tokenizer)
+    print("Engine ready.")
     yield
     state.clear()
 
@@ -36,18 +38,18 @@ class GenerateResponse(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_loaded": "model" in state}
+    return {"status": "ok", "engine_loaded": "engine" in state}
 
 
 @app.post("/generate", response_model=GenerateResponse)
 def generate_endpoint(req: GenerateRequest):
-    model, tokenizer = state["model"], state["tokenizer"]
+    engine = state["engine"]
 
     start = time.perf_counter()
-    text = generate(model, tokenizer, req.prompt, req.max_new_tokens)
+    text = engine.generate(req.prompt, req.max_new_tokens)
     seconds = time.perf_counter() - start
 
-    tokens = len(tokenizer.encode(text))
+    tokens = len(engine.tokenizer.encode(text))
     return GenerateResponse(
         text=text,
         tokens=tokens,

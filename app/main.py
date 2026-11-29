@@ -1,7 +1,10 @@
+import json
 import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.config import config
@@ -22,6 +25,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="tiny-inference", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],          # dev only: allow the React app from any address
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class GenerateRequest(BaseModel):
@@ -56,3 +66,34 @@ def generate_endpoint(req: GenerateRequest):
         seconds=round(seconds, 3),
         tokens_per_sec=round(tokens / seconds, 1),
     )
+
+
+def sse(data: dict) -> str:
+    """Format one Server-Sent Event."""
+    return f"data: {json.dumps(data)}\n\n"
+
+
+@app.post("/generate/stream")
+def generate_stream_endpoint(req: GenerateRequest):
+    engine = state["engine"]
+
+    def events():
+        start = time.perf_counter()
+        ttft = None
+        pieces = 0
+        for piece in engine.stream(req.prompt, req.max_new_tokens):
+            if ttft is None:
+                ttft = time.perf_counter() - start
+            pieces += 1
+            yield sse({"text": piece})
+
+        seconds = time.perf_counter() - start
+        yield sse({
+            "done": True,
+            "tokens": pieces,
+            "ttft_ms": round((ttft or 0) * 1000),
+            "seconds": round(seconds, 3),
+            "tokens_per_sec": round(pieces / seconds, 1) if seconds else 0,
+        })
+
+    return StreamingResponse(events(), media_type="text/event-stream")

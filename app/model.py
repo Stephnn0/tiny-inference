@@ -36,22 +36,3 @@ def generate(model, tokenizer, prompt: str, max_new_tokens: int = config.max_new
 
     new_tokens = output_ids[0][input_ids.shape[1]:]
     return tokenizer.decode(new_tokens, skip_special_tokens=True)
-
-
-@torch.inference_mode()
-def generate_manual(model, tokenizer, prompt: str, max_new_tokens: int = config.max_new_tokens) -> str:
-    """Our own token-by-token generation loop (no KV cache yet)."""
-    input_ids = encode_prompt(tokenizer, prompt)
-    prompt_len = input_ids.shape[1]
-
-    for _ in range(max_new_tokens):
-        logits = model(input_ids).logits                  # a. run the model on ALL tokens so far
-        next_token = logits[0, -1].argmax()               # b + c. last position, highest score
-        input_ids = torch.cat(                            # d. append it
-            [input_ids, next_token.view(1, 1)], dim=1
-        )
-        if next_token.item() == tokenizer.eos_token_id:   # d. stop at end-of-text
-            break
-
-    new_tokens = input_ids[0, prompt_len:]
-    return tokenizer.decode(new_tokens, skip_special_tokens=True)

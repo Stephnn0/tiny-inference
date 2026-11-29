@@ -15,16 +15,26 @@ class InferenceEngine:
 
     @torch.inference_mode()
     def run_loop(self, input_ids: torch.Tensor, max_new_tokens: int) -> torch.Tensor:
-        """Token-by-token generation (no KV cache yet). Returns prompt + new tokens."""
-        for _ in range(max_new_tokens):
-            logits = self.model(input_ids).logits             # run the model on ALL tokens so far
-            next_token = logits[0, -1].argmax()               # last position, highest score
-            input_ids = torch.cat(                            # append it
-                [input_ids, next_token.view(1, 1)], dim=1
-            )
-            if next_token.item() in self.stop_ids:            # stop at end-of-text
+        """Generation with a KV cache: one prefill, then one-token decode steps."""
+
+        # PREFILL: run the whole prompt once, fill the cache
+        out = self.model(input_ids, use_cache=True)
+        cache = out.past_key_values
+        next_token = out.logits[:, -1].argmax(dim=-1, keepdim=True)   # shape (1, 1)
+
+        output_ids = input_ids
+        for step in range(max_new_tokens):
+            output_ids = torch.cat([output_ids, next_token], dim=1)   # append
+
+            if next_token.item() in self.stop_ids or step == max_new_tokens - 1:
                 break
-        return input_ids
+
+            # DECODE: only the newest token goes in; the cache supplies the past
+            out = self.model(next_token, past_key_values=cache, use_cache=True)
+            cache = out.past_key_values
+            next_token = out.logits[:, -1].argmax(dim=-1, keepdim=True)
+
+        return output_ids
 
     def generate(self, prompt: str, max_new_tokens: int = config.max_new_tokens) -> str:
         """Prompt text in, answer text out."""

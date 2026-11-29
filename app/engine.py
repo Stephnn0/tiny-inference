@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import torch
 
 from app.config import config
@@ -14,19 +16,21 @@ class InferenceEngine:
         self.stop_ids = set(eos if isinstance(eos, list) else [eos])
 
     @torch.inference_mode()
-    def run_loop(self, input_ids: torch.Tensor, max_new_tokens: int) -> torch.Tensor:
-        """Generation with a KV cache: one prefill, then one-token decode steps."""
+    def stream_tokens(self, input_ids: torch.Tensor, max_new_tokens: int) -> Iterator[int]:
+        """KV-cache generation loop. Yields each new token ID as soon as it's picked."""
 
         # PREFILL: run the whole prompt once, fill the cache
         out = self.model(input_ids, use_cache=True)
         cache = getattr(out, "cache", None) or out.past_key_values
         next_token = out.logits[:, -1].argmax(dim=-1, keepdim=True)   # shape (1, 1)
 
-        output_ids = input_ids
         for step in range(max_new_tokens):
-            output_ids = torch.cat([output_ids, next_token], dim=1)   # append
+            token_id = next_token.item()
+            if token_id in self.stop_ids:
+                break
+            yield token_id                                            # hand it out right now
 
-            if next_token.item() in self.stop_ids or step == max_new_tokens - 1:
+            if step == max_new_tokens - 1:
                 break
 
             # DECODE: only the newest token goes in; the cache supplies the past
@@ -34,14 +38,20 @@ class InferenceEngine:
             cache = getattr(out, "cache", None) or out.past_key_values
             next_token = out.logits[:, -1].argmax(dim=-1, keepdim=True)
 
-        return output_ids
+    def stream(self, prompt: str, max_new_tokens: int = config.max_new_tokens) -> Iterator[str]:
+        """Prompt in, pieces of answer text out, as they're generated."""
+        input_ids = encode_prompt(self.tokenizer, prompt)
+
+        token_ids: list[int] = []
+        sent = ""
+        for token_id in self.stream_tokens(input_ids, max_new_tokens):
+            token_ids.append(token_id)
+            text = self.tokenizer.decode(token_ids, skip_special_tokens=True)
+            if text.endswith("\ufffd"):        # half of a multi-token character, so wait
+                continue
+            yield text[len(sent):]             # only the new part
+            sent = text
 
     def generate(self, prompt: str, max_new_tokens: int = config.max_new_tokens) -> str:
-        """Prompt text in, answer text out."""
-        input_ids = encode_prompt(self.tokenizer, prompt)
-        prompt_len = input_ids.shape[1]
-
-        output_ids = self.run_loop(input_ids, max_new_tokens)
-
-        new_tokens = output_ids[0, prompt_len:]
-        return self.tokenizer.decode(new_tokens, skip_special_tokens=True)
+        """Prompt text in, full answer text out."""
+        return "".join(self.stream(prompt, max_new_tokens))

@@ -1,0 +1,41 @@
+{
+  "label": "step10-static",
+  "max_new_tokens": 64,
+  "sizes": [
+    {
+      "batch": 1,
+      "tokens": 33,
+      "seconds": 0.335,
+      "total_tok_s": 98.6,
+      "per_user_tok_s": 98.6
+    },
+    {
+      "batch": 4,
+      "tokens": 222,
+      "seconds": 0.689,
+      "total_tok_s": 322.1,
+      "per_user_tok_s": 80.5
+    },
+    {
+      "batch": 16,
+      "tokens": 964,
+      "seconds": 0.716,
+      "total_tok_s": 1346.5,
+      "per_user_tok_s": 84.2
+    },
+    {
+      "batch": 32,
+      "tokens": 1928,
+      "seconds": 0.754,
+      "total_tok_s": 2556.9,
+      "per_user_tok_s": 79.9
+    },
+    {
+      "batch": 64,
+      "tokens": 3856,
+      "seconds": 0.964,
+      "total_tok_s": 4000.7,
+      "per_user_tok_s": 62.5
+    }
+  ]
+}

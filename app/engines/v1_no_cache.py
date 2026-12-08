@@ -18,7 +18,7 @@ import torch
 
 from app.config import config
 from app.engines.base import Engine
-from app.model import encode_prompt
+from app.utils import encode_prompt
 
 
 class NoCacheEngine(Engine):

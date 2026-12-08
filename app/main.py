@@ -1,4 +1,3 @@
-import json
 import time
 from contextlib import asynccontextmanager
 
@@ -9,7 +8,7 @@ from pydantic import BaseModel
 
 from app.config import config
 from app.engines import ENGINES
-from app.model import load_model
+from app.utils import load_model, sse
 
 state = {}
 
@@ -92,11 +91,6 @@ def generate_endpoint(req: GenerateRequest):
         tokens_per_sec=round(tokens / seconds, 1),
         ttft_ms=round((ttft or 0) * 1000),
     )
-
-
-def sse(data: dict) -> str:
-    """Format one Server-Sent Event."""
-    return f"data: {json.dumps(data)}\n\n"
 
 
 @app.post("/generate/stream")

@@ -45,9 +45,12 @@ curl http://localhost:8000/health
 
 ```
 app/
-  main.py      # FastAPI app and endpoints
+  main.py      # FastAPI app: endpoints + API logic only
   config.py    # model name, device, default engine, generation settings
-  model.py     # model loading + chat-template encoding
+  utils/       # small helpers, one function per file
+    load_model.py       # load tokenizer + weights onto the GPU
+    encode_prompt.py    # chat template -> token IDs
+    sse.py              # format one Server-Sent Event
   engines/     # every engine we've built, oldest to newest (one new idea each)
     v0_hf.py            # Hugging Face model.generate() baseline
     v1_no_cache.py      # our own loop, no KV cache

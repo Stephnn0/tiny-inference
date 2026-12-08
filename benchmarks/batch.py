@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so `import a
 import torch
 
 from app.engines.v4_static_batch import StaticBatchEngine
-from app.model import load_model
+from app.utils import load_model
 
 PROMPTS = [
     "Explain KV caching in one sentence",

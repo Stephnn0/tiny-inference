@@ -44,6 +44,7 @@ class GenerateResponse(BaseModel):
     tokens: int
     seconds: float
     tokens_per_sec: float
+    ttft_ms: int
 
 
 @app.get("/health")
@@ -56,7 +57,13 @@ def generate_endpoint(req: GenerateRequest):
     engine = state["engine"]
 
     start = time.perf_counter()
-    text = engine.generate(req.prompt, req.max_new_tokens)
+    ttft = None
+    pieces = []
+    for piece in engine.stream(req.prompt, req.max_new_tokens):
+        if ttft is None:
+            ttft = time.perf_counter() - start   # first text is ready = TTFT
+        pieces.append(piece)
+    text = "".join(pieces)
     seconds = time.perf_counter() - start
 
     tokens = len(engine.tokenizer.encode(text))
@@ -65,6 +72,7 @@ def generate_endpoint(req: GenerateRequest):
         tokens=tokens,
         seconds=round(seconds, 3),
         tokens_per_sec=round(tokens / seconds, 1),
+        ttft_ms=round((ttft or 0) * 1000),
     )
 
 

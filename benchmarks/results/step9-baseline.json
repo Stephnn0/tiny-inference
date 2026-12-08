@@ -1,0 +1,39 @@
+{
+  "label": "step9-baseline",
+  "max_new_tokens": 64,
+  "prompt": "Explain KV caching in one sentence",
+  "levels": [
+    {
+      "users": 1,
+      "ttft_p50_ms": 38,
+      "ttft_p95_ms": 38,
+      "per_user_tok_s": 92.1,
+      "total_tok_s": 92.0,
+      "wall_s": 0.36
+    },
+    {
+      "users": 4,
+      "ttft_p50_ms": 168,
+      "ttft_p95_ms": 170,
+      "per_user_tok_s": 37.6,
+      "total_tok_s": 138.8,
+      "wall_s": 0.95
+    },
+    {
+      "users": 16,
+      "ttft_p50_ms": 548,
+      "ttft_p95_ms": 619,
+      "per_user_tok_s": 8.0,
+      "total_tok_s": 120.4,
+      "wall_s": 4.38
+    },
+    {
+      "users": 32,
+      "ttft_p50_ms": 338,
+      "ttft_p95_ms": 369,
+      "per_user_tok_s": 3.5,
+      "total_tok_s": 111.1,
+      "wall_s": 9.5
+    }
+  ]
+}

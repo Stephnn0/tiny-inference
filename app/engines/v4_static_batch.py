@@ -1,11 +1,11 @@
 """
-Static batching: many prompts, one generation loop.
+v4: static batching (step 10, commit 798e443)
 
-Same idea as InferenceEngine.stream_tokens (prefill, then decode with a KV
+Same idea as v2/v3 (prefill, then decode with a KV
 cache), but every tensor has a batch dimension B instead of 1. Each decode step
 reads the model weights ONCE and produces one new token for EVERY prompt.
 
-    engine.py (1 user)          batch.py (B users)
+    v2/v3 (1 user)             v4 (B users)
     input_ids  (1, prompt_len)  input_ids  (B, longest_prompt_len)
     next_token (1, 1)           next_tokens (B, 1)
     logits     (1, vocab)       logits     (B, vocab)
@@ -27,20 +27,29 @@ Three things make batching harder than a single sequence:
 
 3. New requests can't join a batch that is already running. Also fixed by
    continuous batching.
+
+In the API, each request arrives alone, so this engine runs a batch of 1 there
+(same speed as v2, no streaming). Its speedup only shows when you hand it many
+prompts at once: see benchmarks/batch.py. Making the SERVER batch is the job of
+continuous batching (next engine).
+
+New idea:   batch dimension B; left padding, attention mask, position ids
+Streaming:  no
 """
 
 import torch
 
 from app.config import config
+from app.engines.base import Engine
 from app.model import encode_prompt
 
 
-class BatchEngine:
+class StaticBatchEngine(Engine):
+    name = "v4_static_batch"
+    description = "Static batching: many prompts in one loop (batch of 1 via the API)"
+
     def __init__(self, model, tokenizer):
-        self.model = model
-        self.tokenizer = tokenizer
-        eos = model.generation_config.eos_token_id
-        self.stop_ids = set(eos if isinstance(eos, list) else [eos])
+        super().__init__(model, tokenizer)
         self.pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else next(iter(self.stop_ids))
 
     def left_pad(self, prompts: list[str]) -> tuple[torch.Tensor, torch.Tensor]:
@@ -108,3 +117,7 @@ class BatchEngine:
         """B prompts in, B answers out, all generated together."""
         token_lists = self.generate_token_ids(prompts, max_new_tokens)
         return [self.tokenizer.decode(ids, skip_special_tokens=True) for ids in token_lists]
+
+    def generate(self, prompt: str, max_new_tokens: int = config.max_new_tokens) -> str:
+        """One prompt (what the API sends) = a batch of 1."""
+        return self.generate_batch([prompt], max_new_tokens)[0]

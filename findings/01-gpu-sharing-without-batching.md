@@ -30,7 +30,7 @@ slower. It's being **shared**, because every decode step serves exactly one user
 
 ## Why: one decode step = one token for one user
 
-Each decode step in `InferenceEngine.stream_tokens`:
+Each decode step in `InferenceEngine.stream_tokens` (now `app/engines/v3_streaming.py`):
 
 1. reads **all ~1 GB of model weights** from GPU memory
 2. uses them to produce **1 token for 1 user**
@@ -93,3 +93,4 @@ We'll check this by rerunning `load.py` after batching and comparing against
 - **Per-user tok/s is slightly undercounted.** The stream counts text
   *pieces*, and a piece can hold more than one token. Fine for comparing runs,
   a bit low in absolute terms.
+  (Fixed after this finding: `/generate/stream` now reports real token counts.)

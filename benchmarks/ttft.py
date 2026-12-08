@@ -32,6 +32,7 @@ Usage
 -----
     python benchmarks/ttft.py
     python benchmarks/ttft.py --url http://10.0.0.236:8000 --n 20
+    python benchmarks/ttft.py --engine v1_no_cache
 """
 
 import argparse
@@ -40,8 +41,8 @@ import statistics
 import urllib.request
 
 
-def generate(url: str, prompt: str, max_new_tokens: int) -> dict:
-    body = json.dumps({"prompt": prompt, "max_new_tokens": max_new_tokens}).encode()
+def generate(url: str, prompt: str, max_new_tokens: int, engine: str | None = None) -> dict:
+    body = json.dumps({"prompt": prompt, "max_new_tokens": max_new_tokens, "engine": engine}).encode()
     req = urllib.request.Request(
         f"{url}/generate", data=body, headers={"Content-Type": "application/json"}
     )
@@ -61,20 +62,21 @@ def main():
     parser.add_argument("--warmup", type=int, default=2, help="unmeasured warm-up requests")
     parser.add_argument("--prompt", default="Explain KV caching in one sentence")
     parser.add_argument("--max-new-tokens", type=int, default=64)
+    parser.add_argument("--engine", default=None, help="e.g. v1_no_cache (default: server default)")
     args = parser.parse_args()
 
     print(f"Warming up ({args.warmup} requests)...")
     for _ in range(args.warmup):
-        generate(args.url, args.prompt, args.max_new_tokens)
+        generate(args.url, args.prompt, args.max_new_tokens, args.engine)
 
     ttfts, speeds = [], []
     for i in range(args.n):
-        r = generate(args.url, args.prompt, args.max_new_tokens)
+        r = generate(args.url, args.prompt, args.max_new_tokens, args.engine)
         ttfts.append(r["ttft_ms"])
         speeds.append(r["tokens_per_sec"])
         print(f"  #{i + 1:>2}  ttft={r['ttft_ms']:>4} ms  {r['tokens_per_sec']:>6} tok/s")
 
-    print(f"\nTTFT over {args.n} requests (ms)")
+    print(f"\nTTFT over {args.n} requests (ms), engine={r['engine']}")
     print(f"  min    {min(ttfts)}")
     print(f"  median {statistics.median(ttfts)}")
     print(f"  p95    {percentile(ttfts, 95)}")

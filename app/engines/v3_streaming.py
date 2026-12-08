@@ -1,19 +1,30 @@
+"""
+v3: KV cache + streaming (steps 7-8, commits d611e93 + 1679a82)
+
+Same prefill + decode loop as v2, but turned into a GENERATOR: each token is
+handed out (yield) the moment it's picked, instead of after the whole answer.
+The total time is the same; what changes is TTFT, because the user sees the
+first word after the prefill instead of after the last token.
+
+Decoding text piece by piece has one trap: some characters (emoji, CJK) span
+several tokens. Until the rest arrives, the text ends in "�", so we wait.
+
+New idea:   streaming (generator -> SSE in /generate/stream)
+Streaming:  yes
+"""
+
 from collections.abc import Iterator
 
 import torch
 
 from app.config import config
+from app.engines.base import Engine
 from app.model import encode_prompt
 
 
-class InferenceEngine:
-    """Our own inference engine. The generation loop lives here."""
-
-    def __init__(self, model, tokenizer):
-        self.model = model
-        self.tokenizer = tokenizer
-        eos = model.generation_config.eos_token_id
-        self.stop_ids = set(eos if isinstance(eos, list) else [eos])
+class StreamingEngine(Engine):
+    name = "v3_streaming"
+    description = "KV cache + streams each token as soon as it's picked"
 
     @torch.inference_mode()
     def stream_tokens(self, input_ids: torch.Tensor, max_new_tokens: int) -> Iterator[int]:
@@ -47,7 +58,7 @@ class InferenceEngine:
         for token_id in self.stream_tokens(input_ids, max_new_tokens):
             token_ids.append(token_id)
             text = self.tokenizer.decode(token_ids, skip_special_tokens=True)
-            if text.endswith("\ufffd"):        # half of a multi-token character, so wait
+            if text.endswith("�"):        # half of a multi-token character, so wait
                 continue
             yield text[len(sent):]             # only the new part
             sent = text

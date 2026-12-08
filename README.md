@@ -46,8 +46,26 @@ curl http://localhost:8000/health
 ```
 app/
   main.py      # FastAPI app and endpoints
-  config.py    # model name, device, generation settings
-  model.py     # model loading and generation
+  config.py    # model name, device, default engine, generation settings
+  model.py     # model loading + chat-template encoding
+  engines/     # every engine we've built, oldest to newest (one new idea each)
+    v0_hf.py            # Hugging Face model.generate() baseline
+    v1_no_cache.py      # our own loop, no KV cache
+    v2_kv_cache.py      # + KV cache (prefill + decode)
+    v3_streaming.py     # + token streaming
+    v4_static_batch.py  # + static batching
+benchmarks/    # ttft.py, load.py, batch.py + saved results (see benchmarks/README.md)
+findings/      # what we learned from the benchmarks
+```
+
+Swap engines to compare them:
+
+```bash
+ENGINE=v2_kv_cache uvicorn app.main:app --host 0.0.0.0 --port 8000      # server default
+curl localhost:8000/engines                                               # list them
+curl -X POST localhost:8000/generate -H "Content-Type: application/json" \
+  -d '{"prompt": "Hi", "engine": "v1_no_cache"}'                          # per request
+python3 benchmarks/load.py --engine v2_kv_cache                           # benchmark one
 ```
 
 ## Benchmarks

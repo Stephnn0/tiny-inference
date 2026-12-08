@@ -69,7 +69,14 @@ python3 benchmarks/load.py --label step9-baseline
 python3 benchmarks/load.py --url http://10.0.0.236:8000
 ```
 
-Both scripts use only the Python standard library.
+Compare engines with `--engine` (list them at `/engines`):
+
+```bash
+python3 benchmarks/load.py --engine v1_no_cache --label v1
+python3 benchmarks/load.py --engine v3_streaming --label v3
+```
+
+`ttft.py` and `load.py` use only the Python standard library.
 
 ## Plan
 

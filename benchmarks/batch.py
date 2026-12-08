@@ -3,7 +3,7 @@ Batch benchmark: how much faster is one batched loop than one user at a time?
 
 This talks to the engine DIRECTLY (no server, no HTTP), so we measure only the
 GPU work. For each batch size B (default 1, 4, 16, 32) we generate answers for
-B prompts in ONE batched loop (app/batch.py) and measure:
+B prompts in ONE batched loop (app/engines/v4_static_batch.py) and measure:
 
 - total tok/s     all tokens produced / time; compare to ~110 in finding 01
 - tok/s per user  total / B; how fast each user's text would arrive
@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so `import a
 
 import torch
 
-from app.batch import BatchEngine
+from app.engines.v4_static_batch import StaticBatchEngine
 from app.model import load_model
 
 PROMPTS = [
@@ -52,7 +52,7 @@ def main():
     args = parser.parse_args()
 
     model, tokenizer = load_model()
-    engine = BatchEngine(model, tokenizer)
+    engine = StaticBatchEngine(model, tokenizer)
 
     print("Warming up...")
     engine.generate_token_ids(PROMPTS[:2], 8)
